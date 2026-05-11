@@ -4,7 +4,7 @@ interface CreatePaymentIntentInput {
   intentId: string;
   orderId: string;
   businessId: string;
-  amount: number;
+  amount: bigint;
   token: string;
   status: "PENDING";
 }
@@ -25,7 +25,7 @@ export async function updatePaymentIntent(
     },
     data,
     {
-      new: true,
+      returnDocument: "after",
     }
   );
 }

@@ -2,23 +2,24 @@ import { gatewayContract } from "./contract";
 import { updatePaymentIntent } from "../database/controllers/payment/payment.controller";
 
 export function startListener() {
+  console.log("Starting blockchain event listener...");
   gatewayContract.on(
-    "PaymentReceived",
+    "PaymentCompleted",
     async (
       intentId,
       payer,
-      merchant,
       amount,
-      fee,
-      event
+      fee
     ) => {
       console.log("Payment received:", intentId);
 
       await updatePaymentIntent(intentId, {
         status: "CONFIRMED",
         payer,
-        txHash: event.log.transactionHash,
+        amount: amount.toString(),
+        fee: fee.toString(),
       });
+      console.log(`Payment intent ${intentId} updated to CONFIRMED with payer ${payer}, amount ${amount.toString()}, fee ${fee.toString()}`);
     }
   );
 }

@@ -19,7 +19,7 @@ const paymentIntentSchema = new mongoose.Schema(
     },
 
     amount: {
-      type: Number,
+      type: BigInt,
       required: true,
     },
 

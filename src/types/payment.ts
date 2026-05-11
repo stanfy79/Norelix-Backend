@@ -1,5 +1,5 @@
 export interface CreateIntentParams {
-  amount: number;
+  amount: bigint;
   orderId: string;
   merchant: string;
   businessId: string;
