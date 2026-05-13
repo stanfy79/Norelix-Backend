@@ -40,7 +40,13 @@ const paymentIntentSchema = new mongoose.Schema(
       default: "PENDING",
     },
 
-    payer: {
+    method: {
+      type: String,
+      enum: ["CONNECTED WALLET", "EXTERNAL WALLET"],
+      required: true,
+    },
+
+    receivingWallet: {
       type: String,
     },
 

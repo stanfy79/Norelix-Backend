@@ -9,6 +9,8 @@ export async function createIntent({
   amount,
   orderId,
   businessId,
+  receivingWallet,
+  method,
   merchant,
 }: CreateIntentParams) {
   try {
@@ -32,7 +34,9 @@ export async function createIntent({
       orderId,
       businessId,
       amount,
+      method: method as "CONNECTED WALLET" | "EXTERNAL WALLET",
       token: "USDC",
+      receivingWallet,
       status: "PENDING",
     });
 
@@ -60,13 +64,3 @@ export async function createIntent({
   }
 }
 
-export async function payIntent(intentId: string) {
-  const tx = await gatewayContract.pay(intentId);
-  await tx.wait();
-
-  return {
-    success: true,
-    intentId,
-    txHash: tx.hash,
-  };
-}

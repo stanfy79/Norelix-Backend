@@ -3,4 +3,6 @@ export interface CreateIntentParams {
   orderId: string;
   merchant: string;
   businessId: string;
+  receivingWallet: string;
+  method: string;
 }

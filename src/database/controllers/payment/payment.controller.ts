@@ -6,6 +6,8 @@ interface CreatePaymentIntentInput {
   businessId: string;
   amount: bigint;
   token: string;
+  method: "CONNECTED WALLET" | "EXTERNAL WALLET";
+  receivingWallet: string;
   status: "PENDING";
 }
 

@@ -1,11 +1,18 @@
 import express from "express";
-
 import paymentRoutes from "./routes/payment.routes";
-import merchantRoutes from "./database/routes/merchant";
-
+import merchantRoutes from "./routes/merchant.routes";
+import cors from "cors";
 import { errorMiddleware } from "./middlewares/error.middleware";
 
 const app = express();
+
+app.use(
+    cors({
+      origin: ["http://localhost:5173", "https://your-frontend-domain.com"],
+      methods: ["GET", "POST", "PUT", "DELETE"],
+      credentials: true,
+    })
+  );
 
 app.use(express.json());
 

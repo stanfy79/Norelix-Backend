@@ -1,8 +1,10 @@
 import { Request, Response } from "express";
-import { createIntent, payIntent } from "../services/payment.service";
+import { createIntent } from "../services/payment.service";
 import { getBusinessWallet } from "./wallet.controller";
 import { ethers } from "ethers";
 import { updatePaymentIntent } from "../../../database/controllers/payment/payment.controller";
+import { payIntent } from "../services/payment.contract";
+import { generateWalletIntent } from "../services/payment.external";
 
 export async function paymentController(
   req: Request,
@@ -12,7 +14,7 @@ export async function paymentController(
     const {
       amount,
       orderId,
-      businessId,
+      businessId
     } = req.body;
 
     const convertedAmount = ethers.parseUnits(`${amount}`, 6);
@@ -30,6 +32,8 @@ export async function paymentController(
       orderId,
       businessId,
       merchant: walletResult.data.wallet,
+      receivingWallet: "Smart contract as receiving wallet",
+      method: "CONNECTED WALLET",
     });
 
     return res.status(200).json(JSON.parse(JSON.stringify(payment, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
@@ -40,6 +44,47 @@ export async function paymentController(
     });
   }
 }
+
+
+export async function paymentExternalController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const {
+      amount,
+      orderId,
+      businessId
+    } = req.body;
+
+    const convertedAmount = ethers.parseUnits(`${amount}`, 6);
+
+    const walletResult = await getBusinessWallet(businessId);
+
+    if (!walletResult?.data?.wallet) {
+      return res.status(404).json({
+        error: "Business wallet not found",
+      });
+    }
+
+    const payment = await generateWalletIntent({
+      amount: convertedAmount,
+      orderId,
+      businessId,
+      merchant: walletResult.data.wallet,
+      receivingWallet: "",
+      method: "EXTERNAL WALLET",
+    });
+
+    return res.status(200).json(JSON.parse(JSON.stringify(payment, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
+  } catch (error: unknown) {
+    console.error((error as Error).message);
+    return res.status(500).json({
+      error: "Failed to create payment intent",
+    });
+  }
+}
+
 
 export async function payController(req: Request, res: Response) {
   try {
@@ -76,7 +121,11 @@ export async function updateController(req: Request, res: Response) {
       status,
     });
 
-    return res.status(200).json(JSON.parse(JSON.stringify(payment, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
+    return res.status(200).json(JSON.parse(JSON.stringify({
+      orderId: payment?.orderId,
+      amount: payment?.amount,
+      status: payment?.status,
+    }, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
   } catch (error: unknown) {
     return res.status(500).json({
       error: "Failed to update payment intent",
