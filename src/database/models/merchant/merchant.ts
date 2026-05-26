@@ -22,7 +22,6 @@ const UserSchema = new Schema({
   id: { type: String, required: true, unique: true },
   firstName: String,
   lastName: String,
-  logoUrl: String,
   createdAt: { type: Date, default: Date.now },
   linkedAccounts: [LinkedAccountSchema],
   email: {

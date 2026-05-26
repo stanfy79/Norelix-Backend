@@ -3,7 +3,6 @@ import { ethers } from "ethers";
 import { alchemy } from "../alchemy";
 import { updatePaymentIntent } from "../../database/controllers/payment/payment.controller";
 import { transfer } from "../../modules/payment/services/payment.transfer";
-import merchant from "../../database/routes/merchant";
 import { PaymentIntent } from "../../database/models/payment/payment.model";
 
 const USDC_ADDRESS = process.env.USDC_ADDRESS!;
@@ -95,9 +94,9 @@ export async function startTransferListener(address: string, addressId: string, 
                     return;
                 }
 
-
                 const transferResult = await transfer(
                     merchant,
+                    address,
                     BigInt(amount),
                     addressId,
                     intentId
@@ -108,9 +107,8 @@ export async function startTransferListener(address: string, addressId: string, 
                     intentId,
                     {
                         status: "COMPLETED",
-
-                        txHash:
-                            log.transactionHash,
+                        method: "EXTERNAL WALLET",
+                        txHash: log.transactionHash,
                     }
                 );
 

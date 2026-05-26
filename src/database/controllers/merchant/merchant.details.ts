@@ -1,38 +1,38 @@
-import { Business } from "../../models/merchant/Business";
-import express, { Request, Response } from "express";
+import { compareHash } from "../../../utils/bcrypt.encrypt";
+import httpStatus from "http-status";
+import { Request, Response } from "express";
+import { User } from "../../models/merchant/merchant";
 
-export const getBusinessDetails = async (req: Request, res: Response) => {
+export const getMerchantDetails = async (req: Request, res: Response) => {
     try {
-        const { businessId } = req.body;
+        const { ownerId } = req.body;
 
-        if (!businessId) {
+        if (!ownerId) {
             return res.status(400).json({
                 success: false,
                 message: "Owner ID is required",
             });
         }
 
-        const business = await Business.findOne({ businessId });
-        if (!business) {
-            return res.status(404).json({
+        const user = await User.findOne({ ownerId });
+
+        if (!user) {
+            return res.status(httpStatus.NOT_FOUND).json({
                 success: false,
-                message: "Business not found",
+                message: "User Not Found! Please check your API key and secret key.",
             });
         }
 
-        res.status(200).json({
+        res.status(httpStatus.OK).json({
             success: true,
             data: {
-                id: business.id,
-                ownerId: business.ownerId,
-                name: business.businessName,
-                businessLogo: business.businessLogo,
-                description: business.description,
+                firstname: user.firstName,
+                lastname: user.lastName,
             },
         });
     } catch (error: unknown) {
         if (error instanceof Error) {
-            res.status(500).json({ success: false, message: error.message });
+            res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ success: false, message: error.message });
         }
     }
 }

@@ -34,6 +34,7 @@ export async function paymentController(
       merchant: walletResult.data.wallet,
       receivingWallet: "Smart contract as receiving wallet",
       method: "CONNECTED WALLET",
+      intentId: "",
     });
 
     return res.status(200).json(JSON.parse(JSON.stringify(payment, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
@@ -54,7 +55,8 @@ export async function paymentExternalController(
     const {
       amount,
       orderId,
-      businessId
+      businessId,
+      intentId,
     } = req.body;
 
     const convertedAmount = ethers.parseUnits(`${amount}`, 6);
@@ -74,6 +76,7 @@ export async function paymentExternalController(
       merchant: walletResult.data.wallet,
       receivingWallet: "",
       method: "EXTERNAL WALLET",
+      intentId: intentId,
     });
 
     return res.status(200).json(JSON.parse(JSON.stringify(payment, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
@@ -106,6 +109,7 @@ export async function payController(req: Request, res: Response) {
     });
   }
 }
+
 
 export async function updateController(req: Request, res: Response) {
   try {

@@ -1,16 +1,17 @@
-import { Business } from "../../models/merchant/Business";
+import { Business } from "../../models/merchant/merchant.business";
 import { createMerchant } from "../../../utils/crypto";
 import express, { Request, Response } from "express";
 import { generateId } from "../../../utils/generateId";
+import { encrypt } from "../../../utils/bcrypt.encrypt";
+import httpStatus from "http-status";
 
 export const CreateBusiness = async (req: Request, res: Response) => {
   try {
     const { businessName, ownerId, tags, ownerWallet, description, businessLogo } = req.body;
     
-    const id = generateId(16);
 
     if (!ownerId || !businessName) {
-      return res.status(400).json({
+      return res.status(httpStatus.BAD_REQUEST).json({
         success: false,
         message: "Owner ID and business name are required",
       });
@@ -18,24 +19,28 @@ export const CreateBusiness = async (req: Request, res: Response) => {
 
     const existingUser = await Business.findOne({ ownerId });
     if (existingUser) {
-      return res.status(409).json({
+      return res.status(httpStatus.CONFLICT).json({
         success: false,
         message: "You have already created a business!",
       });
     }
 
-    // Check if email already exists
+    // Check if business already exists
     const existingBusiness = await Business.findOne({ businessName });
     if (existingBusiness) {
-      return res.status(409).json({
+      return res.status(httpStatus.CONFLICT).json({
         success: false,
         message: "Business name already in use!",
       });
     }
 
+    const id = generateId(16);
+
     const createKeys = createMerchant();
     const apiKey = createKeys.apiKey;
-    const secretKey =createKeys.secret;
+    const secretKey = createKeys.secret;
+
+    const hashedKey = await encrypt(secretKey);
 
     const data = {
       id, 
@@ -46,18 +51,19 @@ export const CreateBusiness = async (req: Request, res: Response) => {
       description, 
       businessLogo,
       apiKey,
-      secretKey
+      secretKey: hashedKey
     };
 
     // Create new user
     const user = await Business.create(data);
-    res.status(201).json({
+    res.status(httpStatus.CREATED).json({
       success: true,
       message: "Business created successfully!",
+      secretKey: secretKey
     });
   } catch (error: unknown) {
     if (error instanceof Error) {
-      res.status(500).json({ success: false, message: error.message });
+      res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ success: false, message: error.message });
     }
   }
 }

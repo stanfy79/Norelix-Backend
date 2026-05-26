@@ -5,4 +5,5 @@ export interface CreateIntentParams {
   businessId: string;
   receivingWallet: string;
   method: string;
+  intentId: string;
 }

@@ -12,6 +12,7 @@ export async function createIntent({
   receivingWallet,
   method,
   merchant,
+  intentId,
 }: CreateIntentParams) {
   try {
     const intentId = generateIntentId(
@@ -34,7 +35,7 @@ export async function createIntent({
       orderId,
       businessId,
       amount,
-      method: method as "CONNECTED WALLET" | "EXTERNAL WALLET",
+      method: method as "CONNECTED WALLET",
       token: "USDC",
       receivingWallet,
       status: "PENDING",

@@ -13,11 +13,8 @@ import { transfer } from "./payment.transfer";
 
 export async function generateWalletIntent({
   amount,
-  orderId,
-  businessId,
-  receivingWallet,
-  method,
   merchant,
+  intentId,
 }: CreateIntentParams) {
   try {
 
@@ -36,21 +33,6 @@ export async function generateWalletIntent({
     });
 
     console.log("Created wallet:", wallet.address);
-
-    const intentId = generateIntentId(
-      `${businessId}-${orderId}-${Date.now()}`
-    );
-
-    await createPaymentIntent({
-      intentId,
-      orderId,
-      businessId,
-      amount,
-      method: method as "CONNECTED WALLET" | "EXTERNAL WALLET",
-      token: "USDC",
-      receivingWallet: wallet.address,
-      status: "PENDING",
-    });
 
     const transferListenerResult = await startTransferListener(wallet.address, wallet.id, amount, merchant, intentId);
 
