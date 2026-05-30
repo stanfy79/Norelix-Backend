@@ -1,5 +1,4 @@
 import { Business } from "../../../database/models/merchant/merchant.business";
-import express, { Request, Response } from "express";
 
 export const getBusinessWallet = async (businessId: string) => {
     try {

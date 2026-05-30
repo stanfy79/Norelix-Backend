@@ -1,3 +1,4 @@
+import { required } from "joi";
 import mongoose from "mongoose";
 
 const paymentIntentSchema = new mongoose.Schema(
@@ -52,6 +53,7 @@ const paymentIntentSchema = new mongoose.Schema(
 
     txHash: {
       type: String,
+      required: true,
     },
   },
   {

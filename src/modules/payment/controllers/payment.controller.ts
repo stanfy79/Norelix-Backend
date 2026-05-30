@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { createIntent } from "../services/payment.service";
-import { getBusinessWallet } from "./wallet.controller";
+import { getBusinessWallet } from "../services/payment.wallet.";
 import { ethers } from "ethers";
 import { updatePaymentIntent } from "../../../database/controllers/payment/payment.controller";
 import { payIntent } from "../services/payment.contract";
@@ -113,7 +113,7 @@ export async function payController(req: Request, res: Response) {
 
 export async function updateController(req: Request, res: Response) {
   try {
-    const { intentId, status } = req.body;
+    const { intentId, status, txHash } = req.body;
 
     if (!intentId) {
       return res.status(400).json({
@@ -123,6 +123,7 @@ export async function updateController(req: Request, res: Response) {
 
     const payment = await updatePaymentIntent(intentId, {
       status,
+      txHash,
     });
 
     return res.status(200).json(JSON.parse(JSON.stringify({

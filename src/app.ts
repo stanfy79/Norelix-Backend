@@ -9,7 +9,7 @@ const app = express();
 
 app.use(
     cors({
-      origin: ["http://localhost:5173", "https://your-frontend-domain.com"],
+      origin: ["http://localhost:5173", "http://localhost:5174", "https://your-frontend-domain.com"],
       methods: ["GET", "POST", "PUT", "DELETE"],
       credentials: true,
     })

@@ -1,7 +1,7 @@
 // import privy from "@privy-io/privy-js";
 import { createIntent } from "./payment.service";
 import { Request, Response } from "express";
-import { getBusinessWallet } from "../controllers/wallet.controller";
+import { getBusinessWallet } from "./payment.wallet.";
 import { ethers } from "ethers";
 import { CreateIntentParams } from "../../../types/payment";
 import { generateIntentId } from "../../../utils/generateIntentId";

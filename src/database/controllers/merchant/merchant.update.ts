@@ -46,7 +46,7 @@ export const updateInfo = async (req: Request, res: Response) => {
 
 export const updateBusinessInfo = async (req: Request, res: Response) => {
     try {
-        const { id } = req.body;
+        const { id, businessName, businessLogo, description, tags } = req.body;
 
         if (!id) {
             return res.status(400).json({
@@ -56,7 +56,12 @@ export const updateBusinessInfo = async (req: Request, res: Response) => {
         }
 
         const update = {
-            $set: req.body
+            $set: {
+                businessName: businessName,
+                businessLogo: businessLogo,
+                description: description,
+                tags: tags,
+            }
         };
         const filter = { ownerId: id };
         const options = { upsert: true };
