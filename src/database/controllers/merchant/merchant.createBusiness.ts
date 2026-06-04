@@ -4,11 +4,18 @@ import express, { Request, Response } from "express";
 import { generateId } from "../../../utils/generateId";
 import { encrypt } from "../../../utils/bcrypt.encrypt";
 import httpStatus from "http-status";
+import { User } from "../../models/merchant/merchant";
 
 export const CreateBusiness = async (req: Request, res: Response) => {
   try {
-    const { businessName, ownerId, tags, ownerWallet, description, businessLogo } = req.body;
-    
+    const {
+      businessName,
+      ownerId,
+      tags,
+      ownerWallet,
+      description,
+      businessLogo,
+    } = req.body;
 
     if (!ownerId || !businessName) {
       return res.status(httpStatus.BAD_REQUEST).json({
@@ -43,15 +50,15 @@ export const CreateBusiness = async (req: Request, res: Response) => {
     const hashedKey = await encrypt(secretKey);
 
     const data = {
-      id, 
-      businessName, 
-      ownerId, 
-      tags, 
-      ownerWallet, 
-      description, 
+      id,
+      businessName,
+      ownerId,
+      tags,
+      ownerWallet,
+      description,
       businessLogo,
       apiKey,
-      secretKey: hashedKey
+      secretKey: hashedKey,
     };
 
     // Create new user
@@ -59,11 +66,68 @@ export const CreateBusiness = async (req: Request, res: Response) => {
     res.status(httpStatus.CREATED).json({
       success: true,
       message: "Business created successfully!",
-      secretKey: secretKey
+      secretKey: secretKey,
     });
   } catch (error: unknown) {
     if (error instanceof Error) {
-      res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ success: false, message: error.message });
+      res
+        .status(httpStatus.INTERNAL_SERVER_ERROR)
+        .json({ success: false, message: error.message });
     }
   }
-}
+};
+
+export const generateNewSecretKey = async (req: Request, res: Response) => {
+  try {
+    const ownerId = req.headers["x-unique-id"];
+    const businessId = req.headers["x-business-id"];
+
+    if (!ownerId || !businessId) {
+      return res.status(httpStatus.BAD_REQUEST).json({
+        success: false,
+        message: "Owner ID and business ID are required",
+      });
+    }
+
+    const existingUser = await User.findOne({ id: ownerId });
+
+    if (!existingUser) {
+      return res.status(httpStatus.NOT_FOUND).json({
+        success: false,
+        message: "User not found!",
+      });
+    }
+
+
+    const createKeys = createMerchant();
+    const secretKey = createKeys.secret;
+
+    const hashedKey = await encrypt(secretKey);
+
+    const data = {
+      secretKey: hashedKey,
+    };
+
+    // Create new user
+    const business = await Business.findOneAndUpdate({ id: businessId }, data, { new: true });
+
+    if(!business) {
+      return res.status(httpStatus.NOT_FOUND).json({
+        success: false,
+        message: "Business not found!",
+      });
+    }
+
+    res.status(httpStatus.CREATED).json({
+      success: true,
+      message: "Secret keys created successfully!",
+      secretKey: secretKey,
+    });
+  } catch (error: unknown) {
+    if (error instanceof Error) {
+      res
+        .status(httpStatus.INTERNAL_SERVER_ERROR)
+        .json({ success: false, message: error.message });
+    }
+  }
+};

@@ -3,6 +3,13 @@ import express, { Request, Response } from "express";
 import { Business } from "../../models/merchant/merchant.business";
 import httpStatus from "http-status";
 
+type MulterRequest = Request & {
+    file?: {
+        path?: string;
+        filename?: string;
+    };
+};
+
 export const updateInfo = async (req: Request, res: Response) => {
     try {
         const { firstName, lastName, id, logoUrl } = req.body;
@@ -44,9 +51,9 @@ export const updateInfo = async (req: Request, res: Response) => {
 }
 
 
-export const updateBusinessInfo = async (req: Request, res: Response) => {
+export const updateBusinessInfo = async (req: MulterRequest, res: Response) => {
     try {
-        const { id, businessName, businessLogo, description, tags } = req.body;
+        const { id, businessName, businessLogo, description, businessTag } = req.body;
 
         if (!id) {
             return res.status(400).json({
@@ -58,9 +65,10 @@ export const updateBusinessInfo = async (req: Request, res: Response) => {
         const update = {
             $set: {
                 businessName: businessName,
-                businessLogo: businessLogo,
+                businessLogo: req.file?.path || "",
+                businessLogoPublicId: req.file?.filename || "",
                 description: description,
-                tags: tags,
+                tags: businessTag,
             }
         };
         const filter = { ownerId: id };
