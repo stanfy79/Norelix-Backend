@@ -5,7 +5,7 @@
   "main": "src/server.js",
   "scripts": {
     "build": "tsc",
-    "start": "node server.ts",
+    "start": "ts-node src/server.ts",
     "dev": "ts-node src/server.ts"
   },
   "dependencies": {
