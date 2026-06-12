@@ -2,7 +2,8 @@
   "name": "capstone-backend",
   "version": "1.0.0",
   "description": "",
-  "main": "dist/server.js",
+  "main": "src/server.js",
+  "type": "module",
   "scripts": {
     "build": "tsc",
     "start": "node src/server.ts",
