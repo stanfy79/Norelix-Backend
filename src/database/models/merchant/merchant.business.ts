@@ -6,7 +6,7 @@ const BusinessSchema = new Schema({
     businessName: String,
     businessLogo: String,
     description: String,
-    ownerWalletAddress: String,
+    ownerWallet: String,
     secretKey: String,
     apiKey: String,
     tags: String,

@@ -1,3 +1,4 @@
+import { date, required } from "joi";
 import mongoose from "mongoose";
 
 const paymentIntentSchema = new mongoose.Schema(
@@ -19,7 +20,7 @@ const paymentIntentSchema = new mongoose.Schema(
     },
 
     amount: {
-      type: Number,
+      type: String,
       required: true,
     },
 
@@ -40,12 +41,24 @@ const paymentIntentSchema = new mongoose.Schema(
       default: "PENDING",
     },
 
-    payer: {
+    method: {
+      type: String,
+      enum: ["CONNECTED WALLET", "EXTERNAL WALLET"],
+      required: true,
+    },
+
+    receivingWallet: {
       type: String,
     },
 
     txHash: {
       type: String,
+      required: false,
+    },
+
+    expiresAt: {
+      type: Date,
+      required: true,
     },
   },
   {

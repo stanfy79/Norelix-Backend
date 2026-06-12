@@ -4,8 +4,11 @@ interface CreatePaymentIntentInput {
   intentId: string;
   orderId: string;
   businessId: string;
-  amount: number;
+  amount: string;
   token: string;
+  expiresAt: any;
+  method: "CONNECTED WALLET" | "EXTERNAL WALLET";
+  receivingWallet: string;
   status: "PENDING";
 }
 
@@ -25,7 +28,7 @@ export async function updatePaymentIntent(
     },
     data,
     {
-      new: true,
+      returnDocument: "after",
     }
   );
 }
