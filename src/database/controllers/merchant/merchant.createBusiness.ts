@@ -109,7 +109,9 @@ export const generateNewSecretKey = async (req: Request, res: Response) => {
     };
 
     // Create new user
-    const business = await Business.findOneAndUpdate({ id: businessId }, data, { new: true });
+    const business = await Business.findOneAndUpdate({ id: businessId }, data, {
+      returnDocument: "after",
+    });
 
     if(!business) {
       return res.status(httpStatus.NOT_FOUND).json({

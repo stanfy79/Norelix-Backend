@@ -8,6 +8,7 @@ import { apiLimiter } from '../middlewares/rateLimit.middleware';
 import { getBusinessDashboardDetails, getBusinessDetails } from '../modules/payment/controllers/business.details';
 import upload from '../middlewares/multer.js';
 import { deleteBusiness } from '../database/controllers/merchant/merchant.delete';
+import { getMerchantBalances } from '../modules/merchant/merchant.balances';
 
 const router = express.Router();
 
@@ -25,6 +26,7 @@ router.delete("/delete-business", apiLimiter, deleteBusiness);
 router.get("/create-new-secret-key", apiLimiter, generateNewSecretKey);
 router.get("/get-business-info", getBusinessDetails);
 router.get("/get-business-dashboard-info", getBusinessDashboardDetails);
+router.get("/get-balances/:address", getMerchantBalances);
 router.put("/update-info", apiLimiter, updateInfo);
 router.put("/update-business-info", apiLimiter, parseBusinessUpload, updateBusinessInfo);
 

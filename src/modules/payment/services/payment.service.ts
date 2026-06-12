@@ -2,7 +2,7 @@ import { gatewayContract } from "../../../blockchain/contract";
 import { createPaymentIntent, updatePaymentIntent } from "../../../database/controllers/payment/payment.controller";
 import { CreateIntentParams } from "../../../types/payment";
 import { generateIntentId } from "../../../utils/generateIntentId";
-import { ethers } from "ethers";
+import { ethers, formatUnits } from "ethers";
 import { wallet } from "../../../config/blockchain";
 
 export async function createIntent({
@@ -30,14 +30,17 @@ export async function createIntent({
       ethers.getBytes(messageHash)
     );
 
+    const decimals = 6;
+
     await createPaymentIntent({
       intentId,
       orderId,
       businessId,
-      amount,
+      amount: formatUnits(amount, decimals) as any,
       method: method as "CONNECTED WALLET",
       token: "USDC",
       receivingWallet,
+      expiresAt,
       status: "PENDING",
     });
 

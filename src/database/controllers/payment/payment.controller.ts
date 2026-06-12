@@ -4,8 +4,9 @@ interface CreatePaymentIntentInput {
   intentId: string;
   orderId: string;
   businessId: string;
-  amount: bigint;
+  amount: string;
   token: string;
+  expiresAt: any;
   method: "CONNECTED WALLET" | "EXTERNAL WALLET";
   receivingWallet: string;
   status: "PENDING";

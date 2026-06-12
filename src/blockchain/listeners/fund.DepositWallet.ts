@@ -6,7 +6,7 @@ export async function fundDepositWallet(
 ) {
   try {
     const gasAmount = ethers.parseEther(
-      "0.00002"
+      "0.000002"
     );
 
     const tx = await wallet.sendTransaction({
@@ -16,20 +16,14 @@ export async function fundDepositWallet(
 
     const receipt = await tx.wait();
 
-    console.log(
-      "Funding confirmed:",
-      receipt?.hash
-    );
+    console.log("Funding confirmed:", receipt?.hash);
 
     return {
       success: true,
       txHash: receipt?.hash,
     };
   } catch (error) {
-    console.error(
-      "Error funding deposit wallet:",
-      error
-    );
+    console.error("Error funding deposit wallet:", error);
 
     return {
       success: false,

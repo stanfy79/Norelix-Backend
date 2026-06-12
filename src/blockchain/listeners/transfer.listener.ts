@@ -9,9 +9,7 @@ const USDC_ADDRESS = process.env.USDC_ADDRESS!;
 
 export async function startTransferListener(address: string, addressId: string, amount: bigint, merchant: string, intentId: string) {
 
-    console.log(
-        "Listening for USDC transfers..."
-    );
+    console.log("Listening for USDC transfers...");
 
     alchemy.ws.on(
         {
@@ -54,9 +52,7 @@ export async function startTransferListener(address: string, addressId: string, 
                 const receipt = await alchemy.core.getTransactionReceipt(log.transactionHash);
 
                 if (!receipt || receipt.blockNumber == null) {
-                    console.log(
-                        "Receipt/blockNumber not available yet"
-                    );
+                    console.log("Receipt/blockNumber not available yet");
                     return;
                 }
 
@@ -65,9 +61,7 @@ export async function startTransferListener(address: string, addressId: string, 
                 const confirmations = latestBlock - receipt.blockNumber;
 
                 if (confirmations < 2) {
-                    console.log(
-                        "Waiting for confirmations..."
-                    );
+                    console.log("Waiting for confirmations...");
                     return;
                 }
 
@@ -75,9 +69,7 @@ export async function startTransferListener(address: string, addressId: string, 
                 if (
                     value !== BigInt(amount)
                 ) {
-                    console.log(
-                        `Invalid amount`
-                    );
+                    console.log(`Invalid amount`);
                     return;
                 }
 
@@ -88,10 +80,11 @@ export async function startTransferListener(address: string, addressId: string, 
                     });
 
                 if (existing) {
-                    console.log(
-                        "Already processed"
-                    );
-                    return;
+                    console.log("Already processed");
+                    return {
+                        success: false,
+                        message: "Payment Already Processed"
+                    };
                 }
 
                 const transferResult = await transfer(

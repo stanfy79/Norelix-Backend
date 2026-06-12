@@ -36,7 +36,6 @@ export async function paymentController(
       method: "CONNECTED WALLET",
       intentId: "",
     });
-
     return res.status(200).json(JSON.parse(JSON.stringify(payment, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
   } catch (error: unknown) {
     console.error((error as Error).message);

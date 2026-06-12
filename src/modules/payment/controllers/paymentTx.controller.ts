@@ -1,6 +1,4 @@
-import express, { Request, Response } from "express";
-import { txHistory } from "../services/payment.history";
-import { getBusinessWallet } from "../services/payment.wallet.";
+import { Request, Response } from "express";
 import httpStatus from "http-status";
 import { PaymentIntent } from "../../../database/models/payment/payment.model";
 
@@ -15,6 +13,21 @@ export async function getBusinessHistory(req: Request, res: Response) {
     }
 
     const paymentTx = await PaymentIntent.find({ businessId }).lean();
+
+    const expiredPendingTxs = await PaymentIntent.find({
+      status: "PENDING",
+      expiresAt: { $lt: new Date() },
+    });
+
+    if (expiredPendingTxs.length > 0) {
+      await PaymentIntent.updateMany(
+        {
+          status: "PENDING",
+          expiresAt: { $lt: new Date() },
+        },
+        { status: "FAILED" }
+      );
+    }
 
     return res.status(httpStatus.OK).json({
       success: true,
