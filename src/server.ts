@@ -8,6 +8,10 @@ async function startServer() {
   app.listen(env.PORT, () => {
     console.log(`Server running on port ${env.PORT}`);
   });
+
+  setInterval(() => {
+    fetch("https://api-norelix.onrender.com/api/health", {method: 'GET'})
+  }, 1000 * 60 * 10);
 }
 
 startServer();
