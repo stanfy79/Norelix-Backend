@@ -4,9 +4,9 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "build": "tsc",
-    "start": "ts-node src/server.ts",
-    "dev": "ts-node src/server.ts"
+    "build": "tsc -p tsconfig.json",
+    "start": "tsx watch src/server.ts",
+    "dev": "tsx watch src/server.ts"
   },
   "dependencies": {
     "@privy-io/node": "^0.18.0",
