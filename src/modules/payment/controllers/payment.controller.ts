@@ -1,10 +1,12 @@
 import { Request, Response } from "express";
+
 import { createIntent } from "../services/payment.service";
 import { getBusinessWallet } from "../services/payment.wallet.";
 import { ethers } from "ethers";
 import { updatePaymentIntent } from "../../../database/controllers/payment/payment.controller";
 import { payIntent } from "../services/payment.contract";
 import { generateWalletIntent } from "../services/payment.external";
+import { logger } from "../../../utils/logger";
 
 export async function paymentController(
   req: Request,
@@ -14,8 +16,20 @@ export async function paymentController(
     const {
       amount,
       orderId,
-      businessId
+      businessId,
+      network,
     } = req.body;
+
+    if (!amount || !orderId || !businessId || !network) {
+      return res.status(400).json({
+        error: "amount, orderId, businessId and network are required",
+      });
+    }
+
+    console.log("Creating payment intent:", {
+      amount,
+      network,
+    });
 
     const convertedAmount = ethers.parseUnits(`${amount}`, 6);
 
@@ -35,16 +49,36 @@ export async function paymentController(
       receivingWallet: "Smart contract as receiving wallet",
       method: "CONNECTED WALLET",
       intentId: "",
+      network,
     });
-    return res.status(200).json(JSON.parse(JSON.stringify(payment, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
+
+    console.log("Payment intent created:", payment.intentId);
+
+    return res.status(200).json(
+      JSON.parse(
+        JSON.stringify(
+          payment,
+          (key, value) =>
+            typeof value === "bigint"
+              ? value.toString()
+              : value
+        )
+      )
+    );
   } catch (error: unknown) {
-    console.error((error as Error).message);
+    logger.error("payment.connected_intent.failed", {
+      error,
+    });
+
+    console.error("Payment intent creation error:", error);
+
     return res.status(500).json({
       error: "Failed to create payment intent",
+      errorMessage:
+        error instanceof Error ? error.message : "Unknown error",
     });
   }
 }
-
 
 export async function paymentExternalController(
   req: Request,
@@ -56,7 +90,15 @@ export async function paymentExternalController(
       orderId,
       businessId,
       intentId,
+      network,
     } = req.body;
+
+    if (!amount || !orderId || !businessId || !intentId || !network) {
+      return res.status(400).json({
+        error:
+          "amount, orderId, businessId, intentId and network are required",
+      });
+    }
 
     const convertedAmount = ethers.parseUnits(`${amount}`, 6);
 
@@ -75,22 +117,40 @@ export async function paymentExternalController(
       merchant: walletResult.data.wallet,
       receivingWallet: "",
       method: "EXTERNAL WALLET",
-      intentId: intentId,
+      intentId,
+      network,
     });
 
-    return res.status(200).json(JSON.parse(JSON.stringify(payment, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
+    return res.status(200).json(
+      JSON.parse(
+        JSON.stringify(
+          payment,
+          (key, value) =>
+            typeof value === "bigint"
+              ? value.toString()
+              : value
+        )
+      )
+    );
   } catch (error: unknown) {
-    console.error((error as Error).message);
+    logger.error("payment.external_intent.failed", {
+      error,
+    });
+
     return res.status(500).json({
       error: "Failed to create payment intent",
+      errorMessage:
+        error instanceof Error ? error.message : "Unknown error",
     });
   }
 }
 
-
-export async function payController(req: Request, res: Response) {
+export async function payController(
+  req: Request,
+  res: Response
+) {
   try {
-    const { intentId } = req.body;
+    const { intentId, network } = req.body;
 
     if (!intentId) {
       return res.status(400).json({
@@ -100,19 +160,41 @@ export async function payController(req: Request, res: Response) {
 
     const payment = await payIntent(intentId);
 
-    return res.status(200).json(JSON.parse(JSON.stringify(payment, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
+    return res.status(200).json(
+      JSON.parse(
+        JSON.stringify(
+          payment,
+          (key, value) =>
+            typeof value === "bigint"
+              ? value.toString()
+              : value
+        )
+      )
+    );
   } catch (error: unknown) {
-    console.error((error as Error).message);
+    logger.error("payment.confirmation.failed", {
+      error,
+    });
+
     return res.status(500).json({
       error: "Failed to confirm payment",
+      errorMessage:
+        error instanceof Error ? error.message : "Unknown error",
     });
   }
 }
 
-
-export async function updateController(req: Request, res: Response) {
+export async function updateController(
+  req: Request,
+  res: Response
+) {
   try {
-    const { intentId, status, txHash } = req.body;
+    const {
+      intentId,
+      status,
+      txHash,
+      network,
+    } = req.body;
 
     if (!intentId) {
       return res.status(400).json({
@@ -125,15 +207,31 @@ export async function updateController(req: Request, res: Response) {
       txHash,
     });
 
-    return res.status(200).json(JSON.parse(JSON.stringify({
-      orderId: payment?.orderId,
-      amount: payment?.amount,
-      status: payment?.status,
-    }, (key, value) => typeof value === 'bigint' ? value.toString() : value)));
+    return res.status(200).json(
+      JSON.parse(
+        JSON.stringify(
+          {
+            orderId: payment?.orderId,
+            amount: payment?.amount,
+            status: payment?.status,
+            network,
+          },
+          (key, value) =>
+            typeof value === "bigint"
+              ? value.toString()
+              : value
+        )
+      )
+    );
   } catch (error: unknown) {
+    logger.error("payment.intent_update.failed", {
+      error,
+    });
+
     return res.status(500).json({
       error: "Failed to update payment intent",
-      errorMessage: (error as Error).message,
+      errorMessage:
+        error instanceof Error ? error.message : "Unknown error",
     });
   }
 }

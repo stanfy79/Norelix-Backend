@@ -2,6 +2,7 @@ import { ethers } from "ethers";
 import { privy } from "../../../config/privy";
 import { wallet } from "../../../config/blockchain";
 import { fundDepositWallet } from "../../../blockchain/listeners/fund.DepositWallet";
+import { logger } from "../../../utils/logger";
 
 export const transfer = async (merchant: string, depositAddress: string, amount: bigint, addressId: string, intentId: string) => {
     try {
@@ -25,7 +26,11 @@ export const transfer = async (merchant: string, depositAddress: string, amount:
                 authorization_private_keys: [process.env.PRIVY_AUTHORIZATION_PRIVATE_KEY!],
             },
         });
-        console.log(`Transferred ${merchantAmount} USDC to merchant at address ${merchant}`);
+        logger.info("payment.merchant_transfer.completed", {
+            intentId,
+            merchant,
+            amount: merchantAmount.toString(),
+        });
 
 
         await privy.wallets().transfer(addressId, {
@@ -41,7 +46,11 @@ export const transfer = async (merchant: string, depositAddress: string, amount:
                 authorization_private_keys: [process.env.PRIVY_AUTHORIZATION_PRIVATE_KEY!],
             }
         });
-        console.log(`Transferred ${fee} USDC to feeRecipient at address ${feeRecipient}`);
+        logger.info("payment.fee_transfer.completed", {
+            intentId,
+            feeRecipient,
+            amount: fee.toString(),
+        });
 
         return {
             success: true,
@@ -49,6 +58,6 @@ export const transfer = async (merchant: string, depositAddress: string, amount:
         }
 
     } catch (error) {
-        console.error("Error transferring to merchant:", error);
+        logger.error("payment.transfer.failed", { intentId, error });
     }
 };

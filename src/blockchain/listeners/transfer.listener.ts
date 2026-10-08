@@ -4,12 +4,13 @@ import { alchemy } from "../alchemy";
 import { updatePaymentIntent } from "../../database/controllers/payment/payment.controller";
 import { transfer } from "../../modules/payment/services/payment.transfer";
 import { PaymentIntent } from "../../database/models/payment/payment.model";
+import { logger } from "../../utils/logger";
 
 const USDC_ADDRESS = process.env.USDC_ADDRESS!;
 
 export async function startTransferListener(address: string, addressId: string, amount: bigint, merchant: string, intentId: string) {
 
-    console.log("Listening for USDC transfers...");
+    logger.info("payment.transfer_listener.started", { address, intentId });
 
     alchemy.ws.on(
         {
@@ -42,17 +43,22 @@ export async function startTransferListener(address: string, addressId: string, 
 
                 const { from, to, value } = parsed.args;
 
-                console.log({
+                logger.info("payment.transfer.detected", {
                     from,
                     to,
                     amount: value.toString(),
+                    transactionHash: log.transactionHash,
+                    intentId,
                 });
 
 
                 const receipt = await alchemy.core.getTransactionReceipt(log.transactionHash);
 
                 if (!receipt || receipt.blockNumber == null) {
-                    console.log("Receipt/blockNumber not available yet");
+                    logger.info("payment.transfer.awaiting_receipt", {
+                        transactionHash: log.transactionHash,
+                        intentId,
+                    });
                     return;
                 }
 
@@ -61,7 +67,11 @@ export async function startTransferListener(address: string, addressId: string, 
                 const confirmations = latestBlock - receipt.blockNumber;
 
                 if (confirmations < 2) {
-                    console.log("Waiting for confirmations...");
+                    logger.info("payment.transfer.awaiting_confirmations", {
+                        transactionHash: log.transactionHash,
+                        confirmations,
+                        intentId,
+                    });
                     return;
                 }
 
@@ -69,7 +79,10 @@ export async function startTransferListener(address: string, addressId: string, 
                 if (
                     value !== BigInt(amount)
                 ) {
-                    console.log(`Invalid amount`);
+                    logger.warn("payment.transfer.amount_mismatch", {
+                        transactionHash: log.transactionHash,
+                        intentId,
+                    });
                     return;
                 }
 
@@ -80,7 +93,15 @@ export async function startTransferListener(address: string, addressId: string, 
                     });
 
                 if (existing) {
-                    console.log("Already processed");
+                    logger.warn("payment.transfer.already_processed", {
+                        transactionHash: log.transactionHash,
+                        intentId,
+                    });
+                    logger.info("payment.transfer.settled", {
+                        transactionHash: log.transactionHash,
+                        intentId,
+                    });
+
                     return {
                         success: false,
                         message: "Payment Already Processed"
@@ -112,7 +133,11 @@ export async function startTransferListener(address: string, addressId: string, 
                     transferResult,
                 }
             } catch (error) {
-                console.error(error);
+                logger.error("payment.transfer_listener.failed", {
+                    transactionHash: log.transactionHash,
+                    intentId,
+                    error,
+                });
             }
         }
     );

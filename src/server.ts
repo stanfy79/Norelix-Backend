@@ -1,17 +1,34 @@
 import app from "./app";
 import { env } from "./config/env";
 import { connectDB } from "./config/database";
+import { logger } from "./utils/logger";
 
 async function startServer() {
   await connectDB();
 
-  app.listen(env.PORT, () => {
-    console.log(`Server running on port ${env.PORT}`);
+  const server = app.listen(env.PORT, () => {
+    logger.info("server.started", { port: env.PORT });
+  });
+  server.on("error", (error) => {
+    logger.error("server.error", { error });
+    process.exit(1);
   });
 
-  setInterval(() => {
-    fetch("https://api-norelix.onrender.com/api/health", {method: 'GET'})
+  const healthCheckUrl = "https://api-norelix.onrender.com/api/health";
+  setInterval(async () => {
+    try {
+      const response = await fetch(healthCheckUrl, { method: "GET" });
+      logger.info("server.health_check.completed", {
+        statusCode: response.status,
+        ok: response.ok,
+      });
+    } catch (error) {
+      logger.error("server.health_check.failed", { error });
+    }
   }, 1000 * 60 * 10);
 }
 
-startServer();
+startServer().catch((error: unknown) => {
+  logger.error("server.startup.failed", { error });
+  process.exit(1);
+});

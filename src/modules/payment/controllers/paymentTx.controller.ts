@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import httpStatus from "http-status";
 import { PaymentIntent } from "../../../database/models/payment/payment.model";
+import { logger } from "../../../utils/logger";
 
 export async function getBusinessHistory(req: Request, res: Response) {
   try {
@@ -34,7 +35,7 @@ export async function getBusinessHistory(req: Request, res: Response) {
       data: paymentTx,
     });
   } catch (error: unknown) {
-    console.error((error as Error).message);
+    logger.error("payment.history.failed", { error });
     return res.status(500).json({
       error: "Failed to fetch business payment history",
     });

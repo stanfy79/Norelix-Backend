@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import httpStatus from 'http-status';
 import { PaymentIntent } from "../../../database/models/payment/payment.model";
+import { logger } from "../../../utils/logger";
 
 const SUCCESSFUL_STATUSES = ["CONFIRMED", "COMPLETED"];
 const TOKEN_DECIMALS = 6;
@@ -343,7 +344,7 @@ export async function getBusinessAnalytics(req: Request, res: Response) {
       },
     });
   } catch (error: unknown) {
-    console.error((error as Error).message);
+    logger.error("payment.analytics.failed", { error });
     return res.status(500).json({
       error: "Failed to fetch business payment history",
     });

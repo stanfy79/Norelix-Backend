@@ -3,6 +3,7 @@ import { Request, Response } from "express";
 import httpStatus from "http-status";
 import { formatUnits } from "ethers";
 import { alchemy } from "../../config/alchemy";
+import { logger } from "../../utils/logger";
 
 
 export const getMerchantBalances = async (req: Request, res: Response) => {
@@ -35,7 +36,7 @@ export const getMerchantBalances = async (req: Request, res: Response) => {
       data: formatted,
     });
   } catch (error) {
-    console.error("Error fetching merchant balances:", error);
+    logger.error("merchant.balances.failed", { error });
     res
       .status(httpStatus.INTERNAL_SERVER_ERROR)
       .json({ error: "Internal server error" });

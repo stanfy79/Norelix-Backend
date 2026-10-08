@@ -10,6 +10,7 @@ interface CreatePaymentIntentInput {
   method: "CONNECTED WALLET" | "EXTERNAL WALLET";
   receivingWallet: string;
   status: "PENDING";
+  network: string;
 }
 
 export async function createPaymentIntent(

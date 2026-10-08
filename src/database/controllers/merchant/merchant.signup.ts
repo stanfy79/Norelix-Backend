@@ -2,13 +2,10 @@ import { User } from "../../models/merchant/merchant";
 import httpStatus from "http-status";
 import { Request, Response } from "express";
 
-
-
 export const signUpUser = async (req: Request, res: Response) => {
   try {
     const { id, email } = req.body;
 
-    // Validate that required fields are provided
     if (!id) {
       return res.status(httpStatus.BAD_REQUEST).json({
         success: false,
@@ -41,8 +38,10 @@ export const signUpUser = async (req: Request, res: Response) => {
       message: "Account stored successfully in DB!",
     });
   } catch (error: unknown) {
-    if(error instanceof Error) {
-        res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ success: false, message: error.message });
+    if (error instanceof Error) {
+      res
+        .status(httpStatus.INTERNAL_SERVER_ERROR)
+        .json({ success: false, message: error.message });
     }
   }
-}
+};

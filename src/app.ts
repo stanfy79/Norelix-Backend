@@ -4,12 +4,15 @@ import merchantRoutes from "./routes/merchant.routes";
 import cors from "cors";
 import { health } from "./routes/health.routes";
 import { errorMiddleware } from "./middlewares/error.middleware";
+import { requestLogger } from "./middlewares/requestLogger.middleware";
 
 const app = express();
 
+app.use(requestLogger);
+
 app.use(
     cors({
-      origin: ["http://localhost:5173", "https://norelix.vercel.app", "https://norelix-sdk.vercel.app"],
+      origin: ["http://localhost:5173", "http://localhost:5174", "https://norelix.vercel.app", "https://norelix-sdk.vercel.app"],
       methods: ["GET", "POST", "PUT", "DELETE"],
       credentials: true,
     })

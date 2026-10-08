@@ -6,4 +6,5 @@ export interface CreateIntentParams {
   receivingWallet: string;
   method: string;
   intentId: string;
+  network: string;
 }

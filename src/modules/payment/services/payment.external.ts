@@ -1,20 +1,14 @@
-// import privy from "@privy-io/privy-js";
-import { createIntent } from "./payment.service";
-import { Request, Response } from "express";
-import { getBusinessWallet } from "./payment.wallet.";
-import { ethers } from "ethers";
 import { CreateIntentParams } from "../../../types/payment";
-import { generateIntentId } from "../../../utils/generateIntentId";
-import { createPaymentIntent } from "../../../database/controllers/payment/payment.controller";
 import { privy } from "../../../config/privy";
 import { startTransferListener } from "../../../blockchain/listeners/transfer.listener";
-import { transfer } from "./payment.transfer";
+import { logger } from "../../../utils/logger";
 
 
 export async function generateWalletIntent({
   amount,
   merchant,
   intentId,
+  network,
 }: CreateIntentParams) {
   try {
 
@@ -32,7 +26,10 @@ export async function generateWalletIntent({
       ],
     });
 
-    console.log("Created wallet:", wallet.address);
+    logger.info("payment.deposit_wallet.created", {
+      walletAddress: wallet.address,
+      intentId,
+    });
 
     const transferListenerResult = await startTransferListener(wallet.address, wallet.id, amount, merchant, intentId);
 
@@ -44,7 +41,7 @@ export async function generateWalletIntent({
       transactionStatus: transferListenerResult,
     };
   } catch (error: unknown) {
-    console.error((error as Error).message);
+    logger.error("payment.external_wallet_intent.failed", { intentId, error });
     return {
       success: false,
       error: (error as Error).message,
