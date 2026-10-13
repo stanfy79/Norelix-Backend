@@ -7,6 +7,7 @@ import { updatePaymentIntent } from "../../../database/controllers/payment/payme
 import { payIntent } from "../services/payment.contract";
 import { generateWalletIntent } from "../services/payment.external";
 import { logger } from "../../../utils/logger";
+import { isPaymentNetwork } from "../../../config/blockchain";
 
 export async function paymentController(
   req: Request,
@@ -20,9 +21,9 @@ export async function paymentController(
       network,
     } = req.body;
 
-    if (!amount || !orderId || !businessId || !network) {
+    if (!amount || !orderId || !businessId || !isPaymentNetwork(network)) {
       return res.status(400).json({
-        error: "amount, orderId, businessId and network are required",
+        error: "amount, orderId, businessId and a supported network are required",
       });
     }
 
@@ -93,10 +94,10 @@ export async function paymentExternalController(
       network,
     } = req.body;
 
-    if (!amount || !orderId || !businessId || !intentId || !network) {
+    if (!amount || !orderId || !businessId || !intentId || !isPaymentNetwork(network)) {
       return res.status(400).json({
         error:
-          "amount, orderId, businessId, intentId and network are required",
+          "amount, orderId, businessId, intentId and a supported network are required",
       });
     }
 
@@ -152,13 +153,13 @@ export async function payController(
   try {
     const { intentId, network } = req.body;
 
-    if (!intentId) {
+    if (!intentId || !isPaymentNetwork(network)) {
       return res.status(400).json({
-        error: "Intent ID is required",
+        error: "Intent ID and a supported network are required",
       });
     }
 
-    const payment = await payIntent(intentId);
+    const payment = await payIntent(intentId, network);
 
     return res.status(200).json(
       JSON.parse(

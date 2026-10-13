@@ -1,4 +1,3 @@
-import { date, required } from "joi";
 import mongoose from "mongoose";
 
 const paymentIntentSchema = new mongoose.Schema(
@@ -29,12 +28,18 @@ const paymentIntentSchema = new mongoose.Schema(
       required: true,
     },
 
+    network: {
+      type: String,
+      required: true,
+    },
+
     status: {
       type: String,
       enum: [
         "PENDING",
         "PROCESSING",
         "CONFIRMED",
+        "COMPLETED",
         "FAILED",
         "EXPIRED",
       ],

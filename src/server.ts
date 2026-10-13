@@ -2,9 +2,17 @@ import app from "./app";
 import { env } from "./config/env";
 import { connectDB } from "./config/database";
 import { logger } from "./utils/logger";
+import { expireUncompletedPaymentIntents } from "./modules/payment/services/payment.expiry";
 
 async function startServer() {
   await connectDB();
+
+  await expireUncompletedPaymentIntents();
+  setInterval(() => {
+    void expireUncompletedPaymentIntents().catch(() => {
+      // The expiry service logs failures; the interval should continue running.
+    });
+  }, 1000 * 30);
 
   const server = app.listen(env.PORT, () => {
     logger.info("server.started", { port: env.PORT });

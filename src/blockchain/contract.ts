@@ -1,10 +1,11 @@
-import { ethers } from "ethers";
-import { env } from "../config/env";
-const ABI = require("./abi/gateway.json");
-import { wallet } from "../config/blockchain";
 
-export const gatewayContract = new ethers.Contract(
-  env.CONTRACT_ADDRESS,
-  ABI,
-  wallet
-);
+import { ethers } from "ethers";
+import { getChainConfig, PaymentNetwork } from "../config/blockchain";
+
+const ABI = require("./abi/gateway.json");
+
+export function getGatewayContract(network: PaymentNetwork) {
+  const { contractAddress, wallet } = getChainConfig(network);
+
+  return new ethers.Contract(contractAddress, ABI, wallet);
+}

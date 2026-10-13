@@ -1,7 +1,8 @@
-import { gatewayContract } from "../../../blockchain/contract";
+import { getGatewayContract } from "../../../blockchain/contract";
+import { PaymentNetwork } from "../../../config/blockchain";
 
-export async function payIntent(intentId: string) {
-  const tx = await gatewayContract.pay(intentId);
+export async function payIntent(intentId: string, network: PaymentNetwork) {
+  const tx = await getGatewayContract(network).pay(intentId);
   await tx.wait();
 
   return {

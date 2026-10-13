@@ -1,21 +1,20 @@
 import { ethers } from "ethers";
 
-import { alchemy } from "../alchemy";
+import { getChainConfig, PaymentNetwork } from "../../config/blockchain";
 import { updatePaymentIntent } from "../../database/controllers/payment/payment.controller";
 import { transfer } from "../../modules/payment/services/payment.transfer";
 import { PaymentIntent } from "../../database/models/payment/payment.model";
 import { logger } from "../../utils/logger";
 
-const USDC_ADDRESS = process.env.USDC_ADDRESS!;
-
-export async function startTransferListener(address: string, addressId: string, amount: bigint, merchant: string, intentId: string) {
+export async function startTransferListener(address: string, addressId: string, amount: bigint, merchant: string, intentId: string, network: PaymentNetwork) {
 
     logger.info("payment.transfer_listener.started", { address, intentId });
+    const { provider, usdcAddress } = getChainConfig(network);
 
-    alchemy.ws.on(
+    provider.on(
         {
             // USDC CONTRACT
-            address: USDC_ADDRESS,
+            address: usdcAddress,
 
             topics: [
                 ethers.id(
@@ -52,7 +51,7 @@ export async function startTransferListener(address: string, addressId: string, 
                 });
 
 
-                const receipt = await alchemy.core.getTransactionReceipt(log.transactionHash);
+                const receipt = await provider.getTransactionReceipt(log.transactionHash);
 
                 if (!receipt || receipt.blockNumber == null) {
                     logger.info("payment.transfer.awaiting_receipt", {
@@ -62,7 +61,7 @@ export async function startTransferListener(address: string, addressId: string, 
                     return;
                 }
 
-                const latestBlock = await alchemy.core.getBlockNumber();
+                const latestBlock = await provider.getBlockNumber();
 
                 const confirmations = latestBlock - receipt.blockNumber;
 
@@ -113,7 +112,8 @@ export async function startTransferListener(address: string, addressId: string, 
                     address,
                     BigInt(amount),
                     addressId,
-                    intentId
+                    intentId,
+                    network,
                 );
 
 
@@ -122,6 +122,7 @@ export async function startTransferListener(address: string, addressId: string, 
                     {
                         status: "COMPLETED",
                         method: "EXTERNAL WALLET",
+                        network: network,
                         txHash: log.transactionHash,
                     }
                 );

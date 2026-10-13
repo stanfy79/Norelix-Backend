@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import httpStatus from "http-status";
 import { PaymentIntent } from "../../../database/models/payment/payment.model";
 import { logger } from "../../../utils/logger";
+import { expireUncompletedPaymentIntents } from "../services/payment.expiry";
 
 export async function getBusinessHistory(req: Request, res: Response) {
   try {
@@ -13,22 +14,8 @@ export async function getBusinessHistory(req: Request, res: Response) {
       });
     }
 
+    await expireUncompletedPaymentIntents();
     const paymentTx = await PaymentIntent.find({ businessId }).lean();
-
-    const expiredPendingTxs = await PaymentIntent.find({
-      status: "PENDING",
-      expiresAt: { $lt: new Date() },
-    });
-
-    if (expiredPendingTxs.length > 0) {
-      await PaymentIntent.updateMany(
-        {
-          status: "PENDING",
-          expiresAt: { $lt: new Date() },
-        },
-        { status: "FAILED" }
-      );
-    }
 
     return res.status(httpStatus.OK).json({
       success: true,

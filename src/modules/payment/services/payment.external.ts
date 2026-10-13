@@ -31,7 +31,7 @@ export async function generateWalletIntent({
       intentId,
     });
 
-    const transferListenerResult = await startTransferListener(wallet.address, wallet.id, amount, merchant, intentId);
+    const transferListenerResult = await startTransferListener(wallet.address, wallet.id, amount, merchant, intentId, network);
 
     return {
       success: true,

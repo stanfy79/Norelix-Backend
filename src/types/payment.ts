@@ -1,3 +1,5 @@
+import { PaymentNetwork } from "../config/blockchain";
+
 export interface CreateIntentParams {
   amount: bigint;
   orderId: string;
@@ -6,5 +8,5 @@ export interface CreateIntentParams {
   receivingWallet: string;
   method: string;
   intentId: string;
-  network: string;
+  network: PaymentNetwork;
 }
