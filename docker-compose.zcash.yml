@@ -1,0 +1,16 @@
+services:
+  zcash-payment-service:
+    image: ghcr.io/nerdcash/zcash-payment-service:v0.1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    env_file:
+      - .env
+    environment:
+      ZCASH_NETWORK: ${ZCASH_NETWORK:-testnet}
+      ZCASH_UIVK: ${ZCASH_UIVK:?Set ZCASH_UIVK in .env}
+      ZCASH_BIRTHDAY_HEIGHT: ${ZCASH_BIRTHDAY_HEIGHT:?Set ZCASH_BIRTHDAY_HEIGHT in .env}
+      LIGHTWALLETD_URL: ${LIGHTWALLETD_URL:-https://testnet.zec.rocks:443}
+      ZCASH_WEBHOOK_URL: ${ZCASH_WEBHOOK_URL:-http://host.docker.internal:3000/api/payment/zcash-webhook}
+      ZCASH_WEBHOOK_SECRET: ${ZCASH_WEBHOOK_SECRET:?Set ZCASH_WEBHOOK_SECRET in .env}
+      REQUIRED_CONFIRMATIONS: ${REQUIRED_CONFIRMATIONS:-3}

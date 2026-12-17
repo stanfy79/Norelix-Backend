@@ -7,10 +7,15 @@ interface CreatePaymentIntentInput {
   amount: string;
   token: string;
   expiresAt: any;
-  method: "CONNECTED WALLET" | "EXTERNAL WALLET";
+  method: "CONNECTED WALLET" | "EXTERNAL WALLET" | "SHIELDED WALLET";
   receivingWallet: string;
   status: "PENDING";
   network: string;
+  expectedAmountZatoshis?: string;
+  receivedAmountZatoshis?: string;
+  paymentUri?: string;
+  zcashPaymentId?: string;
+  memo?: string;
 }
 
 export async function createPaymentIntent(

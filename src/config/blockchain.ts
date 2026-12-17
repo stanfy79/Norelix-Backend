@@ -4,6 +4,8 @@ import { env } from "./env";
 export const paymentNetworks = ["arbitrumSepolia", "monadTestnet"] as const;
 export type PaymentNetwork = (typeof paymentNetworks)[number];
 
+export type ZcashPaymentNetwork = "zcashTestnet";
+
 export function isPaymentNetwork(value: unknown): value is PaymentNetwork {
   return value === "arbitrumSepolia" || value === "monadTestnet";
 }

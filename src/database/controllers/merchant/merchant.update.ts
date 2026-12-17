@@ -53,7 +53,7 @@ export const updateInfo = async (req: Request, res: Response) => {
 
 export const updateBusinessInfo = async (req: MulterRequest, res: Response) => {
     try {
-        const { id, businessName, businessLogo, description, businessTag } = req.body;
+        const { id, businessName, businessLogo, description, businessTag, webhookUrl } = req.body;
 
         if (!id) {
             return res.status(400).json({
@@ -69,6 +69,7 @@ export const updateBusinessInfo = async (req: MulterRequest, res: Response) => {
                 businessLogoPublicId: req.file?.filename || "",
                 description: description,
                 tags: businessTag,
+                ...(typeof webhookUrl === "string" ? { webhookUrl } : {}),
             }
         };
         const filter = { ownerId: id };

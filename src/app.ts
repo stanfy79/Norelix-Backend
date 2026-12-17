@@ -18,6 +18,7 @@ app.use(
     })
   );
 
+app.use("/api/payment/zcash-webhook", express.raw({ type: "application/json", limit: "64kb" }));
 app.use(express.json());
 
 app.use("/api/payment", paymentRoutes);

@@ -8,6 +8,8 @@ const BusinessSchema = new Schema({
     description: String,
     ownerWallet: String,
     secretKey: String,
+    webhookSecretEncrypted: String,
+    webhookUrl: String,
     apiKey: String,
     tags: String,
 },

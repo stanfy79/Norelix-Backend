@@ -5,6 +5,7 @@ import { generateId } from "../../../utils/generateId";
 import { encrypt } from "../../../utils/bcrypt.encrypt";
 import httpStatus from "http-status";
 import { User } from "../../models/merchant/merchant";
+import { encryptWebhookSecret } from "../../../utils/webhook-secret.crypto";
 
 export const CreateBusiness = async (req: Request, res: Response) => {
   try {
@@ -48,6 +49,7 @@ export const CreateBusiness = async (req: Request, res: Response) => {
     const secretKey = createKeys.secret;
 
     const hashedKey = await encrypt(secretKey);
+    const encryptionKey = process.env.NORELIX_WEBHOOK_ENCRYPTION_KEY;
 
     const data = {
       id,
@@ -59,6 +61,9 @@ export const CreateBusiness = async (req: Request, res: Response) => {
       businessLogo,
       apiKey,
       secretKey: hashedKey,
+      ...(encryptionKey
+        ? { webhookSecretEncrypted: encryptWebhookSecret(secretKey, encryptionKey) }
+        : {}),
     };
 
     // Create new user
@@ -67,6 +72,7 @@ export const CreateBusiness = async (req: Request, res: Response) => {
       success: true,
       message: "Business created successfully!",
       secretKey: secretKey,
+      webhookSecret: encryptionKey ? secretKey : undefined,
     });
   } catch (error: unknown) {
     if (error instanceof Error) {
@@ -103,9 +109,13 @@ export const generateNewSecretKey = async (req: Request, res: Response) => {
     const secretKey = createKeys.secret;
 
     const hashedKey = await encrypt(secretKey);
+    const encryptionKey = process.env.NORELIX_WEBHOOK_ENCRYPTION_KEY;
 
     const data = {
       secretKey: hashedKey,
+      ...(encryptionKey
+        ? { webhookSecretEncrypted: encryptWebhookSecret(secretKey, encryptionKey) }
+        : {}),
     };
 
     // Create new user
@@ -124,6 +134,7 @@ export const generateNewSecretKey = async (req: Request, res: Response) => {
       success: true,
       message: "Secret keys created successfully!",
       secretKey: secretKey,
+      webhookSecret: encryptionKey ? secretKey : undefined,
     });
   } catch (error: unknown) {
     if (error instanceof Error) {

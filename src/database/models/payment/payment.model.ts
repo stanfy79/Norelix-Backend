@@ -48,7 +48,7 @@ const paymentIntentSchema = new mongoose.Schema(
 
     method: {
       type: String,
-      enum: ["CONNECTED WALLET", "EXTERNAL WALLET"],
+      enum: ["CONNECTED WALLET", "EXTERNAL WALLET", "SHIELDED WALLET"],
       required: true,
     },
 
@@ -65,11 +65,20 @@ const paymentIntentSchema = new mongoose.Schema(
       type: Date,
       required: true,
     },
+    expectedAmountZatoshis: { type: String },
+    receivedAmountZatoshis: { type: String, default: "0" },
+    paymentUri: { type: String },
+    zcashPaymentId: { type: String },
+    memo: { type: String },
+    processedScannerEventIds: { type: [String], default: undefined },
+    completedAt: { type: Date },
   },
   {
     timestamps: true,
   }
 );
+
+paymentIntentSchema.index({ receivingWallet: 1 }, { sparse: true });
 
 export const PaymentIntent = mongoose.model(
   "PaymentIntent",
