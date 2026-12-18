@@ -10,11 +10,17 @@ Copy `.env.example` to local `.env` for backend settings and `.env.zcash.example
 
 Generate a 32-byte key for `NORELIX_WEBHOOK_ENCRYPTION_KEY` and store it persistently. It encrypts merchant callback signing secrets in MongoDB. Businesses created before this setting was configured need their secret rotated once through the existing new-secret endpoint before their outgoing webhook can be signed.
 
-In PowerShell, generate separate local values with:
+The setup script generates `ZCASH_WEBHOOK_SECRET` in `.env.zcash` when its value is still the example placeholder, then writes the same value to backend `.env`. It does not print the secret.
+
+Generate `NORELIX_WEBHOOK_ENCRYPTION_KEY` once in PowerShell and store it persistently in `.env` (do not rotate it after businesses have encrypted callback secrets):
 
 ```powershell
-[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower() # ZCASH_WEBHOOK_SECRET
-[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower() # NORELIX_WEBHOOK_ENCRYPTION_KEY
+$keyBytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($keyBytes)
+$encryptionKey = [BitConverter]::ToString($keyBytes).Replace('-', '').ToLowerInvariant()
+$encryptionKey # copy this value to NORELIX_WEBHOOK_ENCRYPTION_KEY in .env
+$rng.Dispose()
 ```
 
 For new businesses created after the encryption key is configured, the create-business response includes `webhookSecret` once. Store it securely with the merchant; it is the key used to verify `X-Norelix-Signature`.
@@ -24,8 +30,8 @@ The scanner has no authentication. The Compose file binds its port to `127.0.0.1
 ## Finish Phase 0 with real test wallets
 
 1. Verify the current scanner release, testnet lightwalletd endpoint, wallet support, and faucet status. The current scanner README shows the Docker image and required UIVK, birthday-height, lightwalletd, and webhook environment variables. Use the [scanner integration guide](https://nerdcash.github.io/zcash-payment-service/integration.html), [deployment guide](https://nerdcash.github.io/zcash-payment-service/deployment.html), and [testnet faucet project](https://forum.zcashcommunity.com/t/zcash-faucet-testnet-taz-from-your-terminal-with-npx-zcash-faucet-address/58647). Record the exact image tag, versions, and endpoint that worked.
-2. Start Docker Desktop, then run `powershell -ExecutionPolicy Bypass -File .\scripts\setup-zcash-testnet.ps1`. The script pulls `rust:1-bookworm`, clones and builds `zcash-devtool` inside Docker, and creates merchant and customer testnet wallets in a mounted `%LOCALAPPDATA%\Norelix\ZcashTestnet` folder outside the repository. It does not require local Rust, Cargo, or Visual Studio Build Tools. Existing wallets are never overwritten; complete wallets are reused and incomplete wallet folders are left untouched with an error. The merchant UIVK and birthday height are written to `.env.zcash` without printing them; the only wallet-related output is the customer address and faucet link. Fund that customer address with testnet TAZ; do not use mainnet funds.
-3. Set a newly generated scanner webhook secret in `.env.zcash` and the same value as `ZCASH_WEBHOOK_SECRET` in backend `.env`. Set `ZCASH_NETWORK=testnet` and temporarily set scanner `ZCASH_WEBHOOK_URL=http://host.docker.internal:3001/webhook` in `.env.zcash`.
+2. Start Docker Desktop, then run `powershell -ExecutionPolicy Bypass -File .\scripts\setup-zcash-testnet.ps1`. The script pulls `rust:1-bookworm`, clones and builds `zcash-devtool` inside Docker, and creates merchant and customer testnet wallets in a mounted `%LOCALAPPDATA%\Norelix\ZcashTestnet` folder outside the repository. It does not require local Rust, Cargo, or Visual Studio Build Tools. Existing wallets are never overwritten; complete wallets are reused and incomplete wallet folders are left untouched with an error. The merchant UIVK and birthday height are written to `.env.zcash` without printing them; the customer address is also saved in ignored `.zcash-customer-address` so the live test can verify it is spending from the faucet-funded customer wallet. The only wallet-related output is the customer address and faucet link. Fund that customer address with testnet TAZ; do not use mainnet funds.
+3. The setup script creates a scanner webhook secret if the placeholder remains and mirrors it into backend `.env`. Set `ZCASH_NETWORK=testnet` and temporarily set scanner `ZCASH_WEBHOOK_URL=http://host.docker.internal:3001/webhook` in `.env.zcash`.
 4. Start the signature-checking local listener in one terminal: `npx tsx scripts/zcash-webhook-listener.ts`.
 5. Start the sidecar with `docker compose --env-file .env.zcash -f docker-compose.zcash.yml up -d`. Check `docker compose --env-file .env.zcash -f docker-compose.zcash.yml logs -f zcash-payment-service` and confirm it connects to testnet.
 6. Create a direct scanner session to isolate the wallet spike from Norelix:
@@ -39,25 +45,15 @@ The scanner has no authentication. The Compose file binds its port to `127.0.0.1
    ```
 
    Pay `$session.qr_text` from the separate customer testnet wallet. Phase 0 passes when the listener prints a verified signed observation for the fresh address.
-7. Stop the sidecar and listener. Change scanner `ZCASH_WEBHOOK_URL` in `.env.zcash` to `http://host.docker.internal:3000/api/payment/zcash-webhook`, set backend `ZCASH_ENABLED=true` in `.env`, and restart the sidecar with the same `--env-file .env.zcash` command. Start the backend with MongoDB available. Create a ZEC intent with the curl command below, pay its returned `paymentUri` from the customer wallet, poll the status endpoint until it becomes `COMPLETED`, and confirm the merchant callback receives one signed `payment.completed` event.
-8. Repeat with an underpayment and verify the intent stays `PENDING`. Duplicate-event suppression is covered by the mock test suite.
+7. Complete the integrated live test by running `powershell -ExecutionPolicy Bypass -File .\scripts\run-zcash-live-test.ps1` from the repository root. It starts the scanner and backend if needed, creates or reuses one test business, rotates its webhook secret for each run, verifies the signed merchant callback, creates a 0.01 ZEC intent, sends the exact amount and memo from the funded customer wallet, and polls for up to 15 minutes. It stores only `BUSINESS_ID` in the gitignored `.env.zcash-live-test`; webhook secrets stay in process memory and are passed only to the listener child. It leaves the scanner/backend running.
 
 If the scanner startup, direct payment, or integrated payment fails, record the error and versions; do not treat mock results as live detection.
 
-## Live API commands
+## Automated live test
 
-Replace `<BUSINESS_ID>` with an existing Norelix business ID. The business needs `webhookUrl` configured to receive the outgoing merchant callback.
+The live-test command requires Docker Desktop, the funded customer wallet from Phase 0, MongoDB configured in `.env`, and valid backend/scanner secrets in `.env` and `.env.zcash`. The merchant listener verifies `X-Norelix-Signature` against the raw request body and counts valid `payment.completed` events. The final summary reports the intent, amount, status timeline, and verified callback count. It does not print any webhook secret, UIVK, seed, or dev key.
 
-```powershell
-$payment = Invoke-RestMethod -Method Post `
-  -Uri http://127.0.0.1:3000/api/payment/create-zcash `
-  -ContentType 'application/json' `
-  -Body '{"amount":"0.01","orderId":"zec-demo-001","businessId":"<BUSINESS_ID>"}'
-$payment | ConvertTo-Json -Depth 5
-
-# Open or scan $payment.paymentUri from the separate customer testnet wallet.
-Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/payment/zcash/$($payment.intentId)"
-```
+Run `powershell -ExecutionPolicy Bypass -File .\scripts\run-zcash-live-test.ps1`. The test business ID is reused from `.env.zcash-live-test`; its webhook secret is rotated at the beginning of each run and held only in memory. The customer wallet sends 0.01 ZEC (1,000,000 zatoshis) to the address returned by the intent, with the intent ID as the memo. Scanner and backend stay running after the test. Stop them with `docker compose --env-file .env.zcash -f docker-compose.zcash.yml down` and stop the backend/listener processes by their PIDs.
 
 ## Mock verification
 

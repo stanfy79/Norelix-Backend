@@ -2,4 +2,6 @@ node_modules
 .env
 .env.zcash
 .env.zcash.tmp
+.env.zcash-live-test
+.zcash-customer-address
 dist

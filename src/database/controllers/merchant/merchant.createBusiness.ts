@@ -71,6 +71,7 @@ export const CreateBusiness = async (req: Request, res: Response) => {
     res.status(httpStatus.CREATED).json({
       success: true,
       message: "Business created successfully!",
+      businessId: id,
       secretKey: secretKey,
       webhookSecret: encryptionKey ? secretKey : undefined,
     });
