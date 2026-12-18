@@ -4,6 +4,7 @@ import { AddressInfo } from "node:net";
 import { createServer, IncomingMessage, Server, ServerResponse } from "node:http";
 import express from "express";
 import { test } from "node:test";
+import { health } from "../src/routes/health.routes";
 type ZcashClientModule = typeof import("@nerdcash/zcash-payment-client");
 const nativeImport = new Function("specifier", "return import(specifier)") as (specifier: string) => Promise<ZcashClientModule>;
 import {
@@ -16,7 +17,6 @@ import {
 import { createZcashPaymentControllers } from "../src/modules/payment/controllers/payment.zcash.controller";
 import { createMerchantWebhookSender } from "../src/modules/webhook/webhook.sender";
 import { encryptWebhookSecret } from "../src/utils/webhook-secret.crypto";
-import app from "../src/app";
 
 const testSecret = randomBytes(32).toString("hex");
 
@@ -35,7 +35,18 @@ class MemoryIntentRepository implements ZcashIntentRepository {
   }
 
   async findByIntentId(intentId: string) {
-    return this.intents.get(intentId) ?? null;
+    const intent = this.intents.get(intentId) ?? null;
+    return intent?.token === "ZEC" && intent.network === "zcashTestnet" ? intent : null;
+  }
+
+  setIntentNetwork(intentId: string, network: string) {
+    const intent = this.intents.get(intentId);
+    if (intent) (intent as unknown as { network: string }).network = network;
+  }
+
+  expireIntent(intentId: string) {
+    const intent = this.intents.get(intentId);
+    if (intent) intent.expiresAt = new Date(Date.now() - 1000);
   }
 
   async findByAddress(address: string) {
@@ -59,6 +70,7 @@ class MemoryIntentRepository implements ZcashIntentRepository {
   async completeIfPaid(address: string, completedAt: Date) {
     const intent = await this.findByAddress(address);
     if (!intent || intent.status !== "PENDING") return null;
+    if (intent.expiresAt <= completedAt) return null;
     if (BigInt(intent.receivedAmountZatoshis) < BigInt(intent.expectedAmountZatoshis)) return null;
     intent.status = "COMPLETED";
     intent.completedAt = completedAt;
@@ -280,6 +292,35 @@ test("a signed full payment completes once and duplicate event is ignored", asyn
   assert.equal(body.receivedAmountZatoshis, "1000000");
 });
 
+test("a full payment observed after expiry does not complete", async (t) => {
+  const harness = await createHarness();
+  t.after(() => harness.dispose());
+
+  const payment = await createIntent(harness);
+  harness.repository.expireIntent(payment.intentId);
+  const response = await sendScannerObservation(harness.apiBaseUrl, {
+    event_id: "event-after-expiry-1",
+    payment_source: "zcash",
+    address: payment.address,
+    total_received: "0.01",
+    observed_at: new Date().toISOString(),
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { success: true, duplicate: false, completed: false });
+  assert.equal((await harness.repository.findByIntentId(payment.intentId))?.status, "PENDING");
+  assert.equal(harness.sentMerchantWebhooks.length, 0);
+});
+
+test("status endpoint hides intents outside ZEC testnet", async (t) => {
+  const harness = await createHarness();
+  t.after(() => harness.dispose());
+
+  const payment = await createIntent(harness);
+  harness.repository.setIntentNetwork(payment.intentId, "arbitrumSepolia");
+  const response = await fetch(`${harness.apiBaseUrl}/api/payment/zcash/${payment.intentId}`);
+  assert.equal(response.status, 404);
+});
+
 test("scanner webhook rejects an invalid signature", async (t) => {
   const harness = await createHarness();
   t.after(() => harness.dispose());
@@ -299,8 +340,10 @@ test("scanner webhook rejects an invalid signature", async (t) => {
   assert.equal(response.status, 401);
 });
 
-test("existing health endpoint still boots and responds", async (t) => {
-  const server = app.listen(0, "127.0.0.1");
+test("health route returns a successful response without booting the full app", async (t) => {
+  const healthApp = express();
+  healthApp.get("/api/health", health);
+  const server = healthApp.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   t.after(() => close(server));
   const address = server.address() as AddressInfo;

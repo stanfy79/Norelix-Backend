@@ -1,5 +1,3 @@
-import "./env";
-
 const enabledValue = process.env.ZCASH_ENABLED?.trim().toLowerCase();
 const enabled = enabledValue === "true";
 

@@ -119,7 +119,7 @@ function mongoRepository(): ZcashIntentRepository {
       return await createPaymentIntent({ ...intent, status: "PENDING" }) as unknown as ZcashIntentRecord;
     },
     async findByIntentId(intentId) {
-      return await PaymentIntent.findOne({ intentId }).lean() as ZcashIntentRecord | null;
+      return await PaymentIntent.findOne({ intentId, token: "ZEC", network: "zcashTestnet" }).lean() as ZcashIntentRecord | null;
     },
     async findByAddress(address) {
       return await PaymentIntent.findOne({ receivingWallet: address, token: "ZEC", network: "zcashTestnet" }).lean() as ZcashIntentRecord | null;
@@ -168,6 +168,7 @@ function mongoRepository(): ZcashIntentRepository {
           token: "ZEC",
           network: "zcashTestnet",
           status: "PENDING",
+          expiresAt: { $gt: completedAt },
           $expr: {
             $gte: [
               { $toLong: "$receivedAmountZatoshis" },
@@ -323,7 +324,9 @@ export function createZcashPaymentService(dependencies: ZcashPaymentServiceDepen
 
     async getZcashPaymentStatus(intentId: string) {
       if (!dependencies.enabled) throw new ZcashFeatureDisabledError();
-      return dependencies.repository.findByIntentId(intentId);
+      const intent = await dependencies.repository.findByIntentId(intentId);
+      if (!intent || intent.token !== "ZEC" || intent.network !== "zcashTestnet") return null;
+      return intent;
     },
   };
 }
