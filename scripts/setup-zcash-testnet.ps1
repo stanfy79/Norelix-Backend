@@ -1,98 +1,94 @@
 [CmdletBinding()]
 param(
-    [string]$WalletRoot = (Join-Path $env:LOCALAPPDATA "Norelix\ZcashTestnet"),
-    [string]$DevtoolRoot = (Join-Path $env:LOCALAPPDATA "Norelix\tools\zcash-devtool")
+    [string]$WalletRoot = (Join-Path $env:LOCALAPPDATA "Norelix\ZcashTestnet")
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
+$rustImage = "rust:1-bookworm"
+$devtoolVolume = "norelix-zcash-devtool"
+$devtoolBinary = "/opt/zcash-devtool/target/release/zcash-devtool"
 
 function Get-FullPath([string]$Path) {
     return [System.IO.Path]::GetFullPath($Path).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
 }
 
-function Assert-OutsideRepository([string]$Path, [string]$Label) {
+function Assert-OutsideRepository([string]$Path) {
     $fullPath = Get-FullPath $Path
     $repoPrefix = $repoRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
     if ($fullPath.Equals($repoRoot, [System.StringComparison]::OrdinalIgnoreCase) -or
         $fullPath.StartsWith($repoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "$Label must be outside the repository."
+        throw "WalletRoot must be outside the repository."
     }
 }
 
-Assert-OutsideRepository $WalletRoot "WalletRoot"
-Assert-OutsideRepository $DevtoolRoot "DevtoolRoot"
-
-$gitCommand = Get-Command git -ErrorAction SilentlyContinue
-$cargoCommand = Get-Command cargo -ErrorAction SilentlyContinue
-if (-not $gitCommand) { throw "Install Git before running this setup script." }
-if (-not $cargoCommand) { throw "Install the Rust toolchain (cargo) before running this setup script." }
-
-$walletRootPath = Get-FullPath $WalletRoot
-$devtoolRootPath = Get-FullPath $DevtoolRoot
-$merchantWallet = Join-Path $walletRootPath "merchant"
-$customerWallet = Join-Path $walletRootPath "customer"
-$scannerEnvPath = Join-Path $repoRoot ".env.zcash"
-$scannerEnvTemplate = Join-Path $repoRoot ".env.zcash.example"
-
-if (-not (Test-Path -LiteralPath $devtoolRootPath)) {
-    $devtoolParent = Split-Path -Parent $devtoolRootPath
-    New-Item -ItemType Directory -Path $devtoolParent -Force | Out-Null
-    & $gitCommand.Source clone --depth 1 https://github.com/zcash/zcash-devtool $devtoolRootPath *> $null
-    if ($LASTEXITCODE -ne 0) { throw "Could not clone zcash-devtool." }
-}
-if (-not (Test-Path -LiteralPath (Join-Path $devtoolRootPath "Cargo.toml"))) {
-    throw "DevtoolRoot exists but does not contain the zcash-devtool source tree."
+function Invoke-Devtool([string[]]$Arguments) {
+    $dockerArguments = @(
+        "run", "--rm",
+        "--mount", "type=volume,source=$devtoolVolume,target=/opt/zcash-devtool",
+        "--mount", "type=bind,source=$walletRootPath,target=/wallets",
+        $rustImage,
+        $devtoolBinary
+    ) + $Arguments
+    $output = & $dockerCommand.Source @dockerArguments 2>$null
+    if ($LASTEXITCODE -ne 0) { throw "zcash-devtool could not read the initialized testnet wallet metadata." }
+    return ($output -join [Environment]::NewLine)
 }
 
-Push-Location $devtoolRootPath
-try {
-    & $cargoCommand.Source build --release --all-features --locked *> $null
-    if ($LASTEXITCODE -ne 0) { throw "Could not build zcash-devtool. Check the Rust toolchain and rerun cargo build in DevtoolRoot for diagnostics." }
-}
-finally {
-    Pop-Location
-}
-
-$devtoolExecutable = Join-Path $devtoolRootPath "target\release\zcash-devtool.exe"
-if (-not (Test-Path -LiteralPath $devtoolExecutable)) {
-    throw "The zcash-devtool build did not produce its Windows executable."
-}
-
-function Initialize-TestnetWallet([string]$WalletPath, [string]$AccountName, [string]$IdentityName) {
+function Initialize-TestnetWallet([string]$WalletPath, [string]$ContainerPath, [string]$AccountName, [string]$IdentityName) {
     $keysFile = Join-Path $WalletPath "keys.toml"
     $databaseFile = Join-Path $WalletPath "data.sqlite"
-
-    if ((Test-Path -LiteralPath $keysFile) -and (Test-Path -LiteralPath $databaseFile)) {
-        return
-    }
+    if ((Test-Path -LiteralPath $keysFile) -and (Test-Path -LiteralPath $databaseFile)) { return }
     if (Test-Path -LiteralPath $WalletPath) {
         throw "Wallet directory is incomplete; it was left untouched: $WalletPath"
     }
 
     New-Item -ItemType Directory -Path $WalletPath -Force | Out-Null
-    $identityFile = Join-Path $WalletPath $IdentityName
-    [Environment]::NewLine | & $devtoolExecutable wallet -w $WalletPath init `
-        --name $AccountName -i $identityFile -n test -s zecrocks *> $null
+    $dockerArguments = @(
+        "run", "--rm", "-i",
+        "--mount", "type=volume,source=$devtoolVolume,target=/opt/zcash-devtool",
+        "--mount", "type=bind,source=$walletRootPath,target=/wallets",
+        $rustImage,
+        $devtoolBinary,
+        "wallet", "-w", $ContainerPath, "init",
+        "--name", $AccountName, "-i", "$ContainerPath/$IdentityName", "-n", "test", "-s", "zecrocks"
+    )
+    [Environment]::NewLine | & $dockerCommand.Source @dockerArguments *> $null
     if ($LASTEXITCODE -ne 0) { throw "Could not initialize a testnet wallet at the configured wallet directory." }
     if (-not (Test-Path -LiteralPath $keysFile) -or -not (Test-Path -LiteralPath $databaseFile)) {
         throw "Wallet initialization did not create the expected files; the directory was left untouched."
     }
 }
 
-function Get-DevtoolOutput([string[]]$Arguments) {
-    $output = & $devtoolExecutable @Arguments 2>$null
-    if ($LASTEXITCODE -ne 0) { throw "zcash-devtool could not read the initialized wallet metadata." }
-    return ($output -join [Environment]::NewLine)
-}
+Assert-OutsideRepository $WalletRoot
+$walletRootPath = Get-FullPath $WalletRoot
+$dockerCommand = Get-Command docker -ErrorAction SilentlyContinue
+if (-not $dockerCommand) { throw "Docker is required. Install Docker Desktop and start it, then rerun this script." }
+
+& $dockerCommand.Source info *> $null
+if ($LASTEXITCODE -ne 0) { throw "Docker is installed but not running. Start Docker Desktop and rerun this script." }
+
+$merchantWallet = Join-Path $walletRootPath "merchant"
+$customerWallet = Join-Path $walletRootPath "customer"
+$scannerEnvPath = Join-Path $repoRoot ".env.zcash"
+$scannerEnvTemplate = Join-Path $repoRoot ".env.zcash.example"
 
 New-Item -ItemType Directory -Path $walletRootPath -Force | Out-Null
-Initialize-TestnetWallet $merchantWallet "Norelix Merchant Testnet" "merchant.age"
-Initialize-TestnetWallet $customerWallet "Norelix Customer Testnet" "customer.age"
+& $dockerCommand.Source pull $rustImage *> $null
+if ($LASTEXITCODE -ne 0) { throw "Could not pull the Rust Docker image. Check Docker connectivity and rerun this script." }
+& $dockerCommand.Source volume create $devtoolVolume *> $null
+if ($LASTEXITCODE -ne 0) { throw "Could not prepare the Docker volume for zcash-devtool." }
 
-$merchantAccountOutput = Get-DevtoolOutput @("wallet", "-w", $merchantWallet, "list-accounts")
+$buildCommand = "set -e; apt-get update -qq; apt-get install -y -qq --no-install-recommends git; if [ ! -f /opt/zcash-devtool/source/Cargo.toml ]; then if [ -e /opt/zcash-devtool/source ]; then echo 'Devtool source directory is incomplete.' >&2; exit 2; fi; git clone --depth 1 https://github.com/zcash/zcash-devtool /opt/zcash-devtool/source; fi; cargo build --manifest-path /opt/zcash-devtool/source/Cargo.toml --release --all-features --locked"
+& $dockerCommand.Source run --rm --mount "type=volume,source=$devtoolVolume,target=/opt/zcash-devtool" $rustImage bash -lc $buildCommand *> $null
+if ($LASTEXITCODE -ne 0) { throw "Could not build zcash-devtool in Docker. Check Docker connectivity and rerun this script." }
+
+Initialize-TestnetWallet $merchantWallet "/wallets/merchant" "Norelix Merchant Testnet" "merchant.age"
+Initialize-TestnetWallet $customerWallet "/wallets/customer" "Norelix Customer Testnet" "customer.age"
+
+$merchantAccountOutput = Invoke-Devtool @("wallet", "-w", "/wallets/merchant", "list-accounts")
 $merchantUivkMatches = [regex]::Matches($merchantAccountOutput, "(?im)^\s*UIVK:\s*(\S+)\s*$")
 $merchantBirthdayMatches = [regex]::Matches($merchantAccountOutput, "(?im)^Account .+ \(birthday height (\d+)\)\s*$")
 if ($merchantUivkMatches.Count -ne 1 -or $merchantBirthdayMatches.Count -ne 1) {
@@ -105,7 +101,7 @@ if (-not $merchantUivk.StartsWith("uivk", [System.StringComparison]::OrdinalIgno
     throw "The merchant wallet did not produce a valid testnet UIVK and birthday height."
 }
 
-$customerAddressOutput = Get-DevtoolOutput @("wallet", "-w", $customerWallet, "list-addresses")
+$customerAddressOutput = Invoke-Devtool @("wallet", "-w", "/wallets/customer", "list-addresses")
 $customerAddressMatches = [regex]::Matches($customerAddressOutput, "(?im)^\s*Default Address:\s*(\S+)\s*$")
 if ($customerAddressMatches.Count -ne 1) {
     throw "The customer wallet did not produce exactly one default testnet address."
@@ -113,12 +109,9 @@ if ($customerAddressMatches.Count -ne 1) {
 $customerAddress = $customerAddressMatches[0].Groups[1].Value
 
 if (-not (Test-Path -LiteralPath $scannerEnvPath)) {
-    if (-not (Test-Path -LiteralPath $scannerEnvTemplate)) {
-        throw "The scanner environment template is missing."
-    }
+    if (-not (Test-Path -LiteralPath $scannerEnvTemplate)) { throw "The scanner environment template is missing." }
     Copy-Item -LiteralPath $scannerEnvTemplate -Destination $scannerEnvPath
 }
-
 $envLines = [System.Collections.Generic.List[string]]::new()
 foreach ($line in [System.IO.File]::ReadAllLines($scannerEnvPath)) { $envLines.Add($line) }
 
